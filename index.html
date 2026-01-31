@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SMR 正確版</title>
+<style>
+body{margin:0;background:#000;color:#fff;font-family:sans-serif}
+.container{max-width:420px;margin:auto;padding:12px}
+.card{background:#111827;border-radius:16px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;justify-content:center}
+.slot{width:60px;height:80px;background:#1f2933;border-radius:12px;
+display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer}
+.slot.active{outline:2px solid #22c55e}
+button{border:none;border-radius:10px;padding:10px;font-size:16px;margin:4px}
+.keypad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.keypad button{background:#1f2937;color:white;padding:14px;border-radius:12px;font-size:18px}
+.history{max-height:220px;overflow-y:auto}
+.green{color:#22c55e}
+.red{color:#ef4444}
+.gray{color:#9ca3af}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h2 style="text-align:center">SMR 正確版</h2>
+
+<div class="card">
+<div class="row">
+<div id="p1" class="slot" onclick="selectSlot(0)"></div>
+<div id="p2" class="slot" onclick="selectSlot(1)"></div>
+<div id="b1" class="slot" onclick="selectSlot(2)"></div>
+<div id="b2" class="slot" onclick="selectSlot(3)"></div>
+<div id="p3" class="slot" onclick="selectSlot(4)"></div>
+<div id="b3" class="slot" onclick="selectSlot(5)"></div>
+</div>
+
+<div style="text-align:center">
+原始點數：閒 <span id="pSum">0</span> ｜ 莊 <span id="bSum">0</span>
+</div>
+
+<button onclick="clearRound()">清除本局</button>
+</div>
+
+<div class="card">
+<div id="sText">S：</div>
+<div id="mText">M：</div>
+<div id="rText">R：</div>
+</div>
+
+<div class="card">
+<button onclick="setResult('閒')">開閒</button>
+<button onclick="setResult('莊')">開莊</button>
+<button onclick="setResult('和')">和</button>
+</div>
+
+<div class="card">
+<b>歷史紀錄</b>
+<button onclick="clearHistory()">清除歷史</button>
+<div id="history" class="history"></div>
+</div>
+
+<div class="keypad">
+<button onclick="inputCard('A')">A</button>
+<button onclick="inputCard('2')">2</button>
+<button onclick="inputCard('3')">3</button>
+<button onclick="inputCard('4')">4</button>
+<button onclick="inputCard('5')">5</button>
+<button onclick="inputCard('6')">6</button>
+<button onclick="inputCard('7')">7</button>
+<button onclick="inputCard('8')">8</button>
+<button onclick="inputCard('9')">9</button>
+<button onclick="inputCard('10')">10</button>
+<button onclick="inputCard('J')">J</button>
+<button onclick="inputCard('Q')">Q</button>
+<button onclick="inputCard('K')">K</button>
+<button onclick="skip()">不補</button>
+</div>
+</div>
+
+<script>
+const order=["p1","p2","b1","b2","p3","b3"];
+let idx=0;
+let cards={p1:null,p2:null,b1:null,b2:null,p3:null,b3:null};
+let history=[];
+
+function selectSlot(i){idx=i;updateActive();}
+function updateActive(){
+ order.forEach((id,i)=>{
+  document.getElementById(id).classList.toggle("active",i===idx);
+ });
+}
+updateActive();
+
+function inputCard(c){
+ cards[order[idx]]=c;
+ document.getElementById(order[idx]).innerText=c;
+ if(idx<5) idx++;
+ updateActive();
+ calculate();
+}
+
+function skip(){
+ if(idx<5) idx++;
+ updateActive();
+}
+
+function clearRound(){
+ cards={p1:null,p2:null,b1:null,b2:null,p3:null,b3:null};
+ order.forEach(id=>document.getElementById(id).innerText="");
+ idx=0;
+ updateActive();
+ calculate();
+}
+
+function rawVal(c){
+ if(!c) return 0;
+ if(c==="A") return 1;
+ if(["10","J","Q","K"].includes(c)) return 0;
+ return parseInt(c);
+}
+
+function isPublic(c){return ["10","J","Q","K"].includes(c);}
+
+function calculate(){
+ let p=[cards.p1,cards.p2,cards.p3].filter(Boolean);
+ let b=[cards.b1,cards.b2,cards.b3].filter(Boolean);
+
+ let pSum=p.reduce((a,c)=>a+rawVal(c),0);
+ let bSum=b.reduce((a,c)=>a+rawVal(c),0);
+
+ document.getElementById("pSum").innerText=pSum;
+ document.getElementById("bSum").innerText=bSum;
+
+ // S
+ let sScore=0;
+ [...p,...b].forEach(c=>{
+  if(c==="8") sScore+=4;
+  if(c==="9"||c==="A") sScore+=3;
+  if(c==="2"||c==="3") sScore+=2;
+  if(c==="4"||c==="5") sScore+=1;
+ });
+ let sBet=sScore>5?"閒":"莊";
+
+ // M
+ let pub=[...p,...b].filter(isPublic).length;
+ let diff=pSum-bSum;
+ let polarity=(pub%2===0)?1:-1;
+ let mBet=(polarity*(diff>=0?1:-1)>0)?"閒":"莊";
+
+ // R
+ let total=p.length+b.length;
+ let tail=(pSum+bSum)%10;
+ let rBet=(tail>=1&&tail<=9)?"閒":"莊";
+ let flip=false;
+ let reason="不翻邊";
+
+ if((total===4 && pub===0)){flip=true;reason="四張無公牌";}
+ if(total===5){flip=true;reason="出到五張";}
+ if(total===6){flip=true;reason="出到六張";}
+ if(flip) rBet=(rBet==="閒")?"莊":"閒";
+
+ document.getElementById("sText").innerText=`S：${sScore} 分 → ${sBet}`;
+ document.getElementById("mText").innerText=`M：公牌 ${pub} 張｜點差 ${diff} → ${mBet}`;
+ document.getElementById("rText").innerText=`R：尾數 ${tail}｜${reason} → ${rBet}`;
+
+ window.predict={p:[...p],b:[...b],sBet,mBet,rBet};
+}
+
+function setResult(res){
+ if(!window.predict) return;
+ let {p,b,sBet,mBet,rBet}=window.predict;
+
+ history.unshift({
+  p,b,res,sBet,mBet,rBet,
+  sOK:sBet===res,
+  mOK:mBet===res,
+  rOK:rBet===res
+ });
+ renderHistory();
+ clearRound();
+}
+
+function renderHistory(){
+ let h=document.getElementById("history");
+ h.innerHTML="";
+ history.forEach((r,i)=>{
+  h.innerHTML+=`
+  #${history.length-i} 結果:${r.res}<br>
+  閒:${r.p.join(" ")}｜莊:${r.b.join(" ")}<br>
+  S(${r.sBet}) <span class="${r.sOK?'green':'red'}">${r.sOK?'準':'失敗'}</span>
+  M(${r.mBet}) <span class="${r.mOK?'green':'red'}">${r.mOK?'準':'失敗'}</span>
+  R(${r.rBet}) <span class="${r.rOK?'green':'red'}">${r.rOK?'準':'失敗'}</span>
+  <hr>`;
+ });
+}
+
+function clearHistory(){
+ history=[];
+ renderHistory();
+}
+</script>
+</body>
+</html>
